@@ -73,7 +73,6 @@ try {
     'blast_radius_scan',
     'init_baseline',
     'verify_cert',
-    'fault_tree_analyze',
   ]);
   console.log('PASS tools/list:', names.join(', '));
 

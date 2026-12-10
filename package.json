@@ -1,7 +1,7 @@
 {
   "name": "@omniforge-labs/omniforge-mcp",
-  "version": "1.2.0",
-  "description": "Zero-dependency local MCP server & agent skill for OmniForge sub-millisecond Terraform IAM, CloudFormation/CDK, Kubernetes RBAC blast-radius checks & ISO 26262 fault-tree verification.",
+  "version": "1.2.1",
+  "description": "Zero-dependency local MCP server & agent skill for OmniForge sub-millisecond Terraform IAM, CloudFormation/CDK, and Kubernetes RBAC blast-radius checks with non-breaking surgical fixes.",
   "type": "module",
   "license": "MIT",
   "bin": {

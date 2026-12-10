@@ -8,7 +8,7 @@ startCommand:
         description: Optional path to a preinstalled local omniforge binary (auto-downloads SHA-256 verified binary if omitted).
       omniforgeVersion:
         type: string
-        default: v1.2.0
+        default: v1.2.1
         description: Release tag from OmniForge-Labs/blast-radius-action to auto-download on first run.
   commandFunction: |-
     (config) => ({

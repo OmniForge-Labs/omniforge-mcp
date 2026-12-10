@@ -6,12 +6,12 @@
     "url": "https://github.com/OmniForge-Labs/omniforge-mcp",
     "source": "github"
   },
-  "version": "1.2.0",
+  "version": "1.2.1",
   "packages": [
     {
       "registry_type": "npm",
       "identifier": "@omniforge-labs/omniforge-mcp",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "transport": {
         "type": "stdio"
       }

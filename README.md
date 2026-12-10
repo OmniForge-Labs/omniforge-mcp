@@ -15,8 +15,9 @@ Give your AI coding agents (**Antigravity, Claude Code, Cursor, Codex, Windsurf*
 |---|---|
 | `blast_radius_scan` | Scans a local Terraform `show -json` plan, AWS CloudFormation/CDK template, K8s/Helm RBAC YAML (file or dir), or live AWS IAM snapshot for multi-hop privilege escalations (`<1 ms`), returning exact `#MHS`, non-breaking surgical fixes, and optional SARIF/proof certs. |
 | `init_baseline` | Freezes existing approved permissions into `.omniforge.toml` so future PR checks only fail on net-new risks. |
-| `verify_cert` | Independently verifies any offline OmniForge proof bundle (`*.cert.json`) against its original input file. |
-| `fault_tree_analyze` | Exact arbitrary-precision `BigRat` ISO 26262 / Open-PSA MEF XML fault-tree risk and one-pass Birnbaum/RAW/FV importance (zero underflow even at `10^-400`). |
+| `verify_cert` | Independently verifies any offline OmniForge `#MHS` proof bundle (`*.cert.json`) against its original hypergraph input file. |
+
+*(ISO 26262 Open-PSA `fault-tree`, `bnn-verify`, and Lab 87 `ltf-solve` threshold solvers are shipped separately in the [OmniForge Enterprise Safety & Edge-AI SDK](https://www.omniforge.biz/reasoning/#pricing).)*
 
 ---
 
@@ -44,7 +45,7 @@ node omniforge-mcp/src/server.mjs
 
 Optional environment variables:
 - `OMNIFORGE_BIN`: path to a preinstalled local `omniforge` binary (skips first-run download).
-- `OMNIFORGE_VERSION`: release tag to fetch (default `v1.2.0`).
+- `OMNIFORGE_VERSION`: release tag to fetch (default `v1.2.1`).
 
 ---
 

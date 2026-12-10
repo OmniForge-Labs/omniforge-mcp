@@ -17,10 +17,10 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 const SERVER_NAME = 'omniforge-mcp';
-const SERVER_VERSION = '1.2.0';
+const SERVER_VERSION = '1.2.1';
 const PROTOCOL_VERSION = '2024-11-05';
 const RELEASE_REPO = process.env.OMNIFORGE_RELEASE_REPO || 'OmniForge-Labs/blast-radius-action';
-const RELEASE_VERSION = process.env.OMNIFORGE_VERSION || 'v1.2.0';
+const RELEASE_VERSION = process.env.OMNIFORGE_VERSION || 'v1.2.1';
 
 function platformAssetName() {
   const plat = process.platform;
@@ -176,7 +176,7 @@ const TOOLS = [
   {
     name: 'verify_cert',
     description:
-      'Independently verify an offline OmniForge zero-trust certificate (*.cert.json: #MHS, d-DNNF, Sum-Check, or BNN robustness) against its original input file with zero trust in the solver.',
+      'Independently verify an offline OmniForge zero-trust #MHS certificate (*.cert.json) against its original hypergraph input file with zero trust in the solver.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -186,39 +186,10 @@ const TOOLS = [
         },
         input_path: {
           type: 'string',
-          description: 'Path to the original .hgr, .cnf, or spec.json input file.',
-        },
-        wmc_exact: {
-          type: 'boolean',
-          description: 'Verify exact BigRat weighted model count for d-DNNF certificates.',
-          default: false,
+          description: 'Path to the original .hgr input file.',
         },
       },
       required: ['cert_path', 'input_path'],
-    },
-  },
-  {
-    name: 'fault_tree_analyze',
-    description:
-      'Analyze an ISO 26262 / Open-PSA MEF XML fault tree using exact arbitrary-precision rational arithmetic (zero underflow even at 10^-400), returning top-event failure probability, minimal cutsets, and one-pass Birnbaum/RAW/Fussell-Vesely importance.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        xml_path: {
-          type: 'string',
-          description: 'Path to Open-PSA MEF XML fault tree model.',
-        },
-        top_gate: {
-          type: 'string',
-          description: 'Optional top gate name override.',
-        },
-        importance: {
-          type: 'boolean',
-          description: 'Include one-pass exact BigRat Birnbaum, RAW & Fussell-Vesely component importance.',
-          default: true,
-        },
-      },
-      required: ['xml_path'],
     },
   },
 ];
@@ -244,12 +215,6 @@ async function handleToolCall(name, args = {}) {
       throw new Error('Missing required parameters: cert_path and input_path');
     }
     cliArgs = ['verify-cert', String(args.cert_path), String(args.input_path)];
-    if (args.wmc_exact) cliArgs.push('--wmc-exact');
-  } else if (name === 'fault_tree_analyze') {
-    if (!args.xml_path) throw new Error('Missing required parameter: xml_path');
-    cliArgs = ['fault-tree', String(args.xml_path)];
-    if (args.top_gate) cliArgs.push('--top', String(args.top_gate));
-    if (args.importance !== false) cliArgs.push('--importance');
   } else {
     throw new Error(`Unknown tool: ${name}`);
   }
