@@ -14,4 +14,6 @@ jobs:
         with:
           node-version: '22'
       - name: Run MCP end-to-end JSON-RPC + auto-download SHA-256 test
+        env:
+          GITHUB_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
         run: npm test
