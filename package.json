@@ -1,0 +1,45 @@
+{
+  "name": "@omniforge-labs/omniforge-mcp",
+  "version": "1.2.0",
+  "description": "Zero-dependency local MCP server & agent skill for OmniForge sub-millisecond Terraform IAM, CloudFormation/CDK, Kubernetes RBAC blast-radius checks & ISO 26262 fault-tree verification.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "omniforge-mcp": "./src/server.mjs"
+  },
+  "files": [
+    "src/server.mjs",
+    "skills/iam-blast-radius-scan/SKILL.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node test/test_mcp.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "terraform",
+    "kubernetes",
+    "iam",
+    "rbac",
+    "devsecops",
+    "cloudformation",
+    "security",
+    "formal-verification",
+    "blast-radius",
+    "agent-skills"
+  ],
+  "homepage": "https://www.omniforge.biz/reasoning/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OmniForge-Labs/omniforge-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/OmniForge-Labs/omniforge-mcp/issues"
+  }
+}

@@ -1,0 +1,21 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      omniforgeBin:
+        type: string
+        description: Optional path to a preinstalled local omniforge binary (auto-downloads SHA-256 verified binary if omitted).
+      omniforgeVersion:
+        type: string
+        default: v1.2.0
+        description: Release tag from OmniForge-Labs/blast-radius-action to auto-download on first run.
+  commandFunction: |-
+    (config) => ({
+      command: 'node',
+      args: ['src/server.mjs'],
+      env: {
+        ...(config.omniforgeBin ? { OMNIFORGE_BIN: config.omniforgeBin } : {}),
+        ...(config.omniforgeVersion ? { OMNIFORGE_VERSION: config.omniforgeVersion } : {}),
+      },
+    })
