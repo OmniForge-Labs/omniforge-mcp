@@ -1,153 +1,58 @@
 #!/usr/bin/env node
 /**
- * OmniForge Local MCP Server (Model Context Protocol, JSON-RPC 2.0 over stdio)
+ * OmniForge MCP server: JSON-RPC 2.0 over stdio, Node.js standard library only.
  *
- * Zero external npm dependencies (pure Node.js >=18 stdlib).
- * Wraps the ~1 MB static `omniforge` Rust binary locally so AI coding agents
- * (Claude Code, Antigravity, Cursor, Codex, Windsurf) can run deterministic,
- * sub-millisecond IAM/RBAC blast-radius & surgical-remediation checks BEFORE
- * opening a pull request — with zero cloud credentials and zero data custody.
+ * Lets coding agents check Terraform, CloudFormation and Kubernetes RBAC changes for
+ * privilege-escalation paths before they open a pull request. Files are scanned locally
+ * and never uploaded. On first use the scanner is downloaded and its release signatures
+ * are verified against a pinned key (src/verify.mjs).
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import readline from 'node:readline';
+import { installScanner, SCANNER_TAG } from './verify.mjs';
 
 const SERVER_NAME = 'omniforge-mcp';
-const SERVER_VERSION = '1.2.1';
-const PROTOCOL_VERSION = '2024-11-05';
-const RELEASE_REPO = process.env.OMNIFORGE_RELEASE_REPO || 'OmniForge-Labs/blast-radius-action';
-const RELEASE_VERSION = process.env.OMNIFORGE_VERSION || 'v1.2.1';
+const SERVER_VERSION = '1.4.3';
+// Protocol revisions this server speaks. It answers with the client's revision when listed.
+const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
-function platformAssetName() {
-  const plat = process.platform;
-  const arch = process.arch;
-  if (plat === 'linux' && arch === 'x64') return 'omniforge-linux-x86_64-musl.tar.gz';
-  if (plat === 'linux' && arch === 'arm64') return 'omniforge-linux-aarch64-musl.tar.gz';
-  if (plat === 'darwin' && arch === 'arm64') return 'omniforge-macos-aarch64.tar.gz';
-  if (plat === 'darwin' && arch === 'x64') return 'omniforge-macos-x86_64.tar.gz';
-  throw new Error(`Unsupported platform ${plat}/${arch}. Set OMNIFORGE_BIN to a local omniforge binary.`);
-}
-
-async function fetchBuffer(url) {
-  const res = await fetch(url, {
-    redirect: 'follow',
-    headers: { 'User-Agent': `${SERVER_NAME}/${SERVER_VERSION}` },
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} downloading ${url}`);
-  }
-  return Buffer.from(await res.arrayBuffer());
-}
-
-/**
- * Resolve local `omniforge` binary:
- *  1. OMNIFORGE_BIN env override
- *  2. `omniforge` already on PATH
- *  3. Cached binary at ~/.cache/omniforge/<version>/omniforge
- *  4. Auto-download + SHA-256 verify from OmniForge-Labs/blast-radius-action releases
- */
-async function resolveBinary() {
-  if (process.env.OMNIFORGE_BIN && fs.existsSync(process.env.OMNIFORGE_BIN)) {
-    return process.env.OMNIFORGE_BIN;
-  }
-
-  const whichCmd = process.platform === 'win32' ? 'where' : 'which';
-  const probe = spawnSync(whichCmd, ['omniforge'], { encoding: 'utf8' });
-  if (probe.status === 0 && probe.stdout.trim()) {
-    return probe.stdout.trim().split(/\r?\n/)[0];
-  }
-
-  const cacheDir = path.join(os.homedir(), '.cache', 'omniforge', RELEASE_VERSION);
-  const cachedBin = path.join(cacheDir, 'omniforge');
-  if (fs.existsSync(cachedBin)) {
-    return cachedBin;
-  }
-
-  // Auto-download & SHA-256 verify static binary on first call
-  const asset = platformAssetName();
-  const baseUrl =
-    RELEASE_VERSION === 'latest'
-      ? `https://github.com/${RELEASE_REPO}/releases/latest/download`
-      : `https://github.com/${RELEASE_REPO}/releases/download/${RELEASE_VERSION}`;
-
-  fs.mkdirSync(cacheDir, { recursive: true });
-  const sumsBuf = await fetchBuffer(`${baseUrl}/SHA256SUMS.txt`);
-  const sumsText = sumsBuf.toString('utf8');
-  const expectedLine = sumsText
-    .split(/\r?\n/)
-    .find((line) => line.trim().endsWith(` ${asset}`) || line.trim().endsWith(`*${asset}`));
-  if (!expectedLine) {
-    throw new Error(`Asset ${asset} not listed in SHA256SUMS.txt from ${baseUrl}`);
-  }
-  const expectedSha = expectedLine.trim().split(/\s+/)[0].toLowerCase();
-
-  const tarBuf = await fetchBuffer(`${baseUrl}/${asset}`);
-  const actualSha = createHash('sha256').update(tarBuf).digest('hex').toLowerCase();
-  if (actualSha !== expectedSha) {
-    throw new Error(`SHA-256 mismatch for ${asset}: expected ${expectedSha}, got ${actualSha}`);
-  }
-
-  const tarPath = path.join(cacheDir, asset);
-  fs.writeFileSync(tarPath, tarBuf);
-  execFileSync('tar', ['-xzf', tarPath, '-C', cacheDir]);
-  fs.unlinkSync(tarPath);
-  fs.chmodSync(cachedBin, 0o755);
-  return cachedBin;
-}
-
-function runOmniforge(binPath, args) {
-  const res = spawnSync(binPath, args, {
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-  });
-  return {
-    exitCode: res.status ?? 1,
-    stdout: res.stdout || '',
-    stderr: res.stderr || '',
-  };
-}
+const LICENCE_NOTE = 'Needs a licence key in OMNIFORGE_LICENSE_KEY';
 
 const TOOLS = [
   {
     name: 'blast_radius_scan',
     description:
-      'Deterministically scan a local Terraform plan (terraform show -json), AWS CloudFormation/CDK template, Kubernetes/Helm RBAC YAML (file or dir), or live AWS IAM snapshot for multi-hop privilege-escalation chains. Returns exact #MHS count, smallest non-breaking surgical remediation guidance, and optional SARIF/proof bundle in <1 ms with zero cloud credentials.',
+      'Check a Terraform plan (terraform show -json), a CloudFormation or CDK template, Kubernetes RBAC manifests (file or directory) ' +
+      'or an AWS account snapshot (aws iam get-account-authorization-details) for privilege-escalation paths. Returns the paths, ' +
+      'the lowest-cost set of grants to change and the gate result; exit code 2 means the check failed. Files are read locally. ' +
+      'Review workload impact before applying a suggested change.',
     inputSchema: {
       type: 'object',
       properties: {
-        plan: {
-          type: 'string',
-          description: 'Absolute or workspace-relative path to tfplan.json, template.yaml, k8s manifest/dir, or aws_iam_snapshot.json.',
-        },
+        plan: { type: 'string', description: 'Path to the file or directory to scan.' },
         base: {
           type: 'string',
-          description: 'Optional baseline plan/manifest path for diffing (omit for single-file Terraform show -json auto-diff).',
+          description: 'Optional earlier version of the same input to compare against. Terraform plans compare with their prior state automatically.',
         },
-        config: {
+        config: { type: 'string', description: 'Optional .omniforge.toml baseline to apply.' },
+        no_config: { type: 'boolean', description: 'Ignore any .omniforge.toml.', default: false },
+        namespace: {
           type: 'string',
-          description: 'Optional path to .omniforge.toml baseline/allowlist config.',
+          description: 'Namespace for Kubernetes objects that omit one, for manifests applied with kubectl apply -n.',
         },
         fail_on_increase: {
           type: 'boolean',
-          description: 'If true, reports gate status FAIL (exit 2) when net-new escalation paths appear.',
+          description: 'Fail (exit 2) when the change adds paths, raises the fix cost or reaches a new target.',
           default: true,
         },
-        markdown: {
-          type: 'boolean',
-          description: 'Return concise Markdown PR summary with Non-Breaking Surgical Remediation table instead of JSON.',
-          default: false,
-        },
-        sarif_out: {
-          type: 'string',
-          description: 'Optional output path for SARIF 2.1.0 report.',
-        },
+        markdown: { type: 'boolean', description: 'Return the Markdown pull-request summary instead of JSON.', default: false },
+        emit_hgr: { type: 'string', description: 'Optional path to save the permission graph (.hgr) for independent verification.' },
+        sarif_out: { type: 'string', description: `Optional SARIF 2.1.0 output path. ${LICENCE_NOTE} (Team, Business or Enterprise).` },
         emit_cert: {
           type: 'string',
-          description: 'Optional output path for standalone MIT-verifiable zero-trust proof bundle (*.cert.json).',
+          description: `Optional path for a certificate of the count of minimal fixes. ${LICENCE_NOTE} (Business or Enterprise). Save the graph with emit_hgr in the same scan.`,
         },
       },
       required: ['plan'],
@@ -156,19 +61,13 @@ const TOOLS = [
   {
     name: 'init_baseline',
     description:
-      'Generate a .omniforge.toml baseline allowlist from an existing Terraform plan, CloudFormation template, or Kubernetes manifest so future CI PR checks only block brand-new privilege-escalation risks.',
+      'Record the escalation paths that existing infrastructure already has in a reviewable .omniforge.toml baseline, ' +
+      'so later checks fail only on new paths. Review the recorded paths before committing the file.',
     inputSchema: {
       type: 'object',
       properties: {
-        target: {
-          type: 'string',
-          description: 'Path to existing plan.json, cfn.yaml, or k8s manifest/directory.',
-        },
-        output: {
-          type: 'string',
-          description: 'Output path for .omniforge.toml (defaults to .omniforge.toml in cwd).',
-          default: '.omniforge.toml',
-        },
+        target: { type: 'string', description: 'Path to a Terraform plan, CloudFormation template, or Kubernetes manifest or directory.' },
+        output: { type: 'string', description: 'Where to write the baseline.', default: '.omniforge.toml' },
       },
       required: ['target'],
     },
@@ -176,78 +75,91 @@ const TOOLS = [
   {
     name: 'verify_cert',
     description:
-      'Independently verify an offline OmniForge zero-trust #MHS certificate (*.cert.json) against its original hypergraph input file with zero trust in the solver.',
+      'Check a certificate written with emit_cert against the permission graph saved with emit_hgr in the same scan. ' +
+      'The check validates the certificate instead of repeating the search. For a fully independent check, use the ' +
+      'open-source verifier at https://github.com/OmniForge-Labs/omniforge-verifier.',
     inputSchema: {
       type: 'object',
       properties: {
-        cert_path: {
-          type: 'string',
-          description: 'Path to the *.cert.json proof bundle.',
-        },
-        input_path: {
-          type: 'string',
-          description: 'Path to the original .hgr input file.',
-        },
+        cert_path: { type: 'string', description: 'Path to the certificate JSON.' },
+        input_path: { type: 'string', description: 'Path to the .hgr graph from the same scan.' },
       },
       required: ['cert_path', 'input_path'],
     },
   },
 ];
 
-async function handleToolCall(name, args = {}) {
-  const bin = await resolveBinary();
-  let cliArgs = [];
+function scannerPath() {
+  const override = process.env.OMNIFORGE_BIN;
+  if (!override) return installScanner();
+  if (!fs.existsSync(override)) throw new Error(`OMNIFORGE_BIN points to a missing file: ${override}`);
+  return Promise.resolve(override);
+}
 
-  if (name === 'blast_radius_scan') {
-    if (!args.plan) throw new Error('Missing required parameter: plan');
-    cliArgs = ['blast-radius', String(args.plan)];
-    if (args.base) cliArgs.push('--base', String(args.base));
-    if (args.config) cliArgs.push('--config', String(args.config));
-    if (args.fail_on_increase !== false) cliArgs.push('--fail-on-increase');
-    if (args.markdown) cliArgs.push('--markdown');
-    if (args.sarif_out) cliArgs.push('--sarif', String(args.sarif_out));
-    if (args.emit_cert) cliArgs.push('--emit-cert', String(args.emit_cert));
-  } else if (name === 'init_baseline') {
-    if (!args.target) throw new Error('Missing required parameter: target');
-    cliArgs = ['init-baseline', String(args.target), '-o', String(args.output || '.omniforge.toml')];
-  } else if (name === 'verify_cert') {
-    if (!args.cert_path || !args.input_path) {
-      throw new Error('Missing required parameters: cert_path and input_path');
-    }
-    cliArgs = ['verify-cert', String(args.cert_path), String(args.input_path)];
-  } else {
-    throw new Error(`Unknown tool: ${name}`);
-  }
-
-  const out = runOmniforge(bin, cliArgs);
-  // Exit codes 0 (PASS) and 2 (PR gate FAIL / escalation detected) are valid structured scan results!
-  const isError = out.exitCode !== 0 && !(name === 'blast_radius_scan' && out.exitCode === 2);
-  const text = out.stdout.trim() || out.stderr.trim() || `omniforge exited with code ${out.exitCode}`;
-  return {
-    content: [{ type: 'text', text }],
-    isError,
+function commandLine(name, args) {
+  const str = (key) => {
+    if (typeof args[key] !== 'string' || !args[key]) throw new Error(`Missing required parameter: ${key}`);
+    return args[key];
   };
+  const opt = (flag, key, out) => {
+    if (typeof args[key] === 'string' && args[key]) out.push(flag, args[key]);
+  };
+  if (name === 'blast_radius_scan') {
+    const out = ['blast-radius', str('plan')];
+    opt('--base', 'base', out);
+    if (args.no_config === true) out.push('--no-config');
+    else opt('--config', 'config', out);
+    opt('--namespace', 'namespace', out);
+    if (args.fail_on_increase !== false) out.push('--fail-on-increase');
+    if (args.markdown === true) out.push('--markdown');
+    opt('--emit-hgr', 'emit_hgr', out);
+    opt('--sarif', 'sarif_out', out);
+    opt('--emit-cert', 'emit_cert', out);
+    return out;
+  }
+  if (name === 'init_baseline') {
+    return ['init-baseline', str('target'), '-o', typeof args.output === 'string' && args.output ? args.output : '.omniforge.toml'];
+  }
+  if (name === 'verify_cert') return ['verify-cert', str('cert_path'), str('input_path')];
+  return null;
+}
+
+async function callTool(name, args = {}) {
+  const cli = commandLine(name, args);
+  if (!cli) return null;
+  let bin;
+  try {
+    bin = await scannerPath();
+  } catch (err) {
+    return { content: [{ type: 'text', text: `Could not prepare the OmniForge ${SCANNER_TAG} scanner: ${err.message}` }], isError: true };
+  }
+  const run = spawnSync(bin, cli, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const code = run.status ?? 1;
+  // Exit 2 from a scan is a result (the gate failed), not a tool error.
+  const isError = code !== 0 && !(name === 'blast_radius_scan' && code === 2);
+  const parts = [
+    run.stdout?.trim(),
+    run.stderr?.trim() && `stderr:\n${run.stderr.trim()}`,
+    run.error && `Could not run the scanner: ${run.error.message}`,
+    `omniforge exit code ${code}${code === 2 && !isError ? ' (check failed)' : ''}`,
+  ];
+  return { content: [{ type: 'text', text: parts.filter(Boolean).join('\n\n') }], isError };
 }
 
 function send(msg) {
   process.stdout.write(`${JSON.stringify(msg)}\n`);
 }
 
-async function handleRequest(req) {
-  const { id, method, params } = req;
-
-  // Notifications have no id and expect no response
-  if (id === undefined || id === null) {
-    return;
-  }
-
+async function handleRequest({ id, method, params }) {
+  if (id === undefined || id === null) return; // notifications need no response
   try {
     if (method === 'initialize') {
+      const requested = params?.protocolVersion;
       send({
         jsonrpc: '2.0',
         id,
         result: {
-          protocolVersion: PROTOCOL_VERSION,
+          protocolVersion: PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0],
           capabilities: { tools: {} },
           serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
         },
@@ -257,36 +169,26 @@ async function handleRequest(req) {
     } else if (method === 'tools/list') {
       send({ jsonrpc: '2.0', id, result: { tools: TOOLS } });
     } else if (method === 'tools/call') {
-      const result = await handleToolCall(params?.name, params?.arguments);
-      send({ jsonrpc: '2.0', id, result });
+      const result = await callTool(params?.name, params?.arguments);
+      if (result) send({ jsonrpc: '2.0', id, result });
+      else send({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${params?.name}` } });
     } else {
-      send({
-        jsonrpc: '2.0',
-        id,
-        error: { code: -32601, message: `Method not found: ${method}` },
-      });
+      send({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
     }
   } catch (err) {
-    send({
-      jsonrpc: '2.0',
-      id,
-      error: { code: -32000, message: err instanceof Error ? err.message : String(err) },
-    });
+    send({ jsonrpc: '2.0', id, error: { code: -32602, message: err instanceof Error ? err.message : String(err) } });
   }
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {
-  const trimmed = line.trim();
-  if (!trimmed) return;
+  if (!line.trim()) return;
+  let req;
   try {
-    const req = JSON.parse(trimmed);
-    void handleRequest(req);
+    req = JSON.parse(line);
   } catch (err) {
-    send({
-      jsonrpc: '2.0',
-      id: null,
-      error: { code: -32700, message: `Parse error: ${err.message}` },
-    });
+    send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: `Parse error: ${err.message}` } });
+    return;
   }
+  void handleRequest(req ?? {});
 });
