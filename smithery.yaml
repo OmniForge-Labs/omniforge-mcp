@@ -5,17 +5,16 @@ startCommand:
     properties:
       omniforgeBin:
         type: string
-        description: Optional path to a preinstalled local omniforge binary (auto-downloads SHA-256 verified binary if omitted).
-      omniforgeVersion:
+        description: Optional path to a scanner you installed and verified yourself. By default the server downloads the pinned release and verifies its signatures.
+      licenseKey:
         type: string
-        default: v1.2.1
-        description: Release tag from OmniForge-Labs/blast-radius-action to auto-download on first run.
+        description: Optional OmniForge licence key, for SARIF output and certificates.
   commandFunction: |-
     (config) => ({
       command: 'node',
       args: ['src/server.mjs'],
       env: {
         ...(config.omniforgeBin ? { OMNIFORGE_BIN: config.omniforgeBin } : {}),
-        ...(config.omniforgeVersion ? { OMNIFORGE_VERSION: config.omniforgeVersion } : {}),
+        ...(config.licenseKey ? { OMNIFORGE_LICENSE_KEY: config.licenseKey } : {}),
       },
     })

@@ -1,36 +1,40 @@
-# OmniForge MCP Server & Agent Skill (`omniforge-mcp`)
+# OmniForge MCP server
 
-Give your AI coding agents (**Antigravity, Claude Code, Cursor, Codex, Windsurf**) a deterministic, `<1 ms` local security guardrail before they open Terraform, CloudFormation/CDK, or Kubernetes PRs.
+Lets coding agents (Claude Code, Cursor, Codex, Windsurf and other MCP clients) check infrastructure changes
+for privilege-escalation paths before they open a pull request.
 
-- **Zero npm dependencies** (pure Node.js >=18 stdlib, stdio JSON-RPC 2.0).
-- **Zero cloud credentials & zero data custody** — wraps the ~1 MB static `omniforge` Rust binary locally (auto-downloads and SHA-256 verifies from [`OmniForge-Labs/blast-radius-action`](https://github.com/OmniForge-Labs/blast-radius-action/releases/latest) into `~/.cache/omniforge/` on first call if `omniforge` is not on `PATH`).
-- **Non-breaking surgical fixes** — pinpoints the exact smallest permission narrowing so pipelines stay online while multi-hop admin takeovers (`iam:PassRole` + Lambda, K8s `aggregationRule`, GCP `actAs`, Azure MI) shut down.
-- **Zero-trust proofs** — optional standalone `*.cert.json` bundles verifiable offline or in-browser via the open-source 129 KB MIT WebAssembly verifier at [omniforge.biz/reasoning](https://www.omniforge.biz/reasoning/#verifier).
+- Checks Terraform plans (AWS, Google Cloud and Azure), CloudFormation and CDK templates, Kubernetes RBAC
+  manifests and AWS account snapshots.
+- Files are scanned on your machine and never uploaded. No cloud credentials are needed.
+- On first use the server downloads the OmniForge v1.4.3 scanner and verifies its Ed25519 and ML-DSA-65 release
+  signatures against a pinned key, as the [install instructions](https://omniforge.biz/docs#install) do.
+  It refuses to run anything that fails the check.
+- Node.js 22 or newer, standard library only. Linux (x86-64, ARM64) and macOS (Apple silicon, Intel).
+  On Windows, use WSL.
 
----
+## Tools
 
-## Exposed MCP Tools
-
-| Tool | What It Does |
+| Tool | What it does |
 |---|---|
-| `blast_radius_scan` | Scans a local Terraform `show -json` plan, AWS CloudFormation/CDK template, K8s/Helm RBAC YAML (file or dir), or live AWS IAM snapshot for multi-hop privilege escalations (`<1 ms`), returning exact `#MHS`, non-breaking surgical fixes, and optional SARIF/proof certs. |
-| `init_baseline` | Freezes existing approved permissions into `.omniforge.toml` so future PR checks only fail on net-new risks. |
-| `verify_cert` | Independently verifies any offline OmniForge `#MHS` proof bundle (`*.cert.json`) against its original hypergraph input file. |
+| `blast_radius_scan` | Finds escalation paths, the lowest-cost set of grants to change and the gate result (exit code 2 means the check failed). Compares with `base`, or with a Terraform plan's prior state. Options: `config` or `no_config`, `namespace`, `markdown`, `emit_hgr`, and with a licence `sarif_out` and `emit_cert`. |
+| `init_baseline` | Records the paths existing infrastructure already has in a reviewable `.omniforge.toml`, so later checks fail only on new ones. |
+| `verify_cert` | Checks a certificate against the graph saved in the same scan. For a fully independent check, use the open-source [verifier](https://github.com/OmniForge-Labs/omniforge-verifier). |
 
-*(ISO 26262 Open-PSA `fault-tree`, `bnn-verify`, and Lab 87 `ltf-solve` threshold solvers are shipped separately in the [OmniForge Enterprise Safety & Edge-AI SDK](https://www.omniforge.biz/reasoning/#pricing).)*
+A suggested fix narrows access. Review what your workloads need before applying one.
 
----
-
-## Quick Setup
-
-### Clone & Run Locally (Zero `npm install` Needed)
+## Setup
 
 ```bash
 git clone https://github.com/OmniForge-Labs/omniforge-mcp.git
-node omniforge-mcp/src/server.mjs
 ```
 
-### Add to Claude Code / Cursor / Antigravity / Windsurf MCP Config
+Claude Code:
+
+```bash
+claude mcp add omniforge -- node /path/to/omniforge-mcp/src/server.mjs
+```
+
+Other clients:
 
 ```json
 {
@@ -44,22 +48,31 @@ node omniforge-mcp/src/server.mjs
 ```
 
 Optional environment variables:
-- `OMNIFORGE_BIN`: path to a preinstalled local `omniforge` binary (skips first-run download).
-- `OMNIFORGE_VERSION`: release tag to fetch (default `v1.2.1`).
 
----
+- `OMNIFORGE_LICENSE_KEY`: a licence key, for SARIF output and certificates. See the [plans](https://omniforge.biz/reasoning#pricing).
+- `OMNIFORGE_BIN`: a scanner you installed and verified yourself, used instead of the automatic download.
 
-## Agent Skill (`SKILL.md`)
+The verified scanner and its licence notice (`BINARY-NOTICE.txt`) are cached in `~/.cache/omniforge/v1.4.3/`.
 
-Copy [skills/iam-blast-radius-scan/SKILL.md](./skills/iam-blast-radius-scan/SKILL.md) into your `.agents/skills/` or `.claude/skills/` directory so your coding agent automatically runs `blast_radius_scan` before opening any IAM or Kubernetes PR.
+## Agent skill
 
-## GitHub Actions PR Gate
+Copy [`skills/iam-blast-radius-scan/SKILL.md`](./skills/iam-blast-radius-scan/SKILL.md) into `.claude/skills/`
+(or your agent's skills folder) so the agent checks infrastructure changes before opening a pull request.
 
-Want the same `<1 ms` check enforced in CI on every PR? Install the official GitHub Marketplace Action (free forever on public repos):
-- **Marketplace**: [OmniForge IAM & K8s RBAC Blast-Radius Gate](https://github.com/marketplace/actions/omniforge-iam-k8s-rbac-blast-radius-gate)
-- **Live Demo & 129 KB MIT WASM Verifier**: [https://www.omniforge.biz/reasoning/](https://www.omniforge.biz/reasoning/)
-- **LLM Summary (`llms.txt`)**: [https://www.omniforge.biz/llms.txt](https://www.omniforge.biz/llms.txt)
+## In CI
 
-## License
+The same scanner runs in GitHub Actions. Generate a workflow with the right permissions on the
+[OmniForge site](https://omniforge.biz/#github-actions) and follow the
+[setup guide](https://omniforge.biz/docs#github-actions).
 
-This MCP wrapper and `SKILL.md` are MIT-licensed. The downloaded `omniforge` CLI binary is free for local workstation use and unlimited public GitHub repositories; private CI org keys are available at [omniforge.biz/reasoning#pricing](https://www.omniforge.biz/reasoning/#pricing).
+## Updating the scanner
+
+`src/verify.mjs` pins the scanner release, the release key fingerprint and the digest of the verification tool.
+Update all three together from the values published with the release, then run `npm test`.
+The tests need network access to GitHub.
+
+## Licence
+
+This server and the skill are MIT-licensed. The OmniForge scanner is proprietary. It is free for local scans
+and verified public GitHub jobs. Private repositories, SARIF output and certificates need a
+[plan](https://omniforge.biz/reasoning#pricing).
