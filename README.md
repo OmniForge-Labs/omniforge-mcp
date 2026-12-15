@@ -51,6 +51,7 @@ Optional environment variables:
 
 - `OMNIFORGE_LICENSE_KEY`: a licence key, for SARIF output and certificates. See the [plans](https://omniforge.biz/reasoning#pricing).
 - `OMNIFORGE_BIN`: a scanner you installed and verified yourself, used instead of the automatic download.
+- `OMNIFORGE_OFFLINE`: set to `1` to disable automatic downloads and fail closed if the pinned scanner is not already cached or provided via `OMNIFORGE_BIN`.
 
 The verified scanner and its licence notice (`BINARY-NOTICE.txt`) are cached in `~/.cache/omniforge/v1.4.3/`.
 
