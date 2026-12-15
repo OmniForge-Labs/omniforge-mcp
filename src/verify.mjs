@@ -26,8 +26,22 @@ export function platformAsset(platform = process.platform, arch = process.arch) 
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
+const isOffline = () => /^(1|true|yes)$/i.test(process.env.OMNIFORGE_OFFLINE ?? '');
+
 async function fetchBuffer(url) {
-  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': USER_AGENT } });
+  let res;
+  try {
+    res = await fetch(url, {
+      redirect: 'follow',
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (err) {
+    throw new Error(
+      `Network download failed for ${url} (${err instanceof Error ? err.message : String(err)}). ` +
+        `For offline use, install the verified ${SCANNER_TAG} scanner and set OMNIFORGE_BIN.`,
+    );
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${url}`);
   return Buffer.from(await res.arrayBuffer());
 }
@@ -80,6 +94,14 @@ export function installScanner(cacheRoot = path.join(os.homedir(), '.cache', 'om
   const target = path.join(cacheRoot, SCANNER_TAG);
   const bin = path.join(target, 'omniforge');
   if (fs.existsSync(bin)) return Promise.resolve(bin);
+  if (isOffline()) {
+    return Promise.reject(
+      new Error(
+        `Offline mode (OMNIFORGE_OFFLINE) is enabled and the pinned ${SCANNER_TAG} scanner is not cached at ${bin}. ` +
+          'Set OMNIFORGE_BIN to a pre-installed verified scanner binary.',
+      ),
+    );
+  }
   installing ??= (async () => {
     let work;
     try {

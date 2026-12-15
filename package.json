@@ -19,7 +19,8 @@
   },
   "scripts": {
     "start": "node src/server.mjs",
-    "test": "node --test test/test_mcp.mjs"
+    "test": "node --test test/test_offline.mjs test/test_mcp.mjs",
+    "test:offline": "node --test test/test_offline.mjs"
   },
   "keywords": [
     "mcp",

@@ -92,7 +92,18 @@ const TOOLS = [
 function scannerPath() {
   const override = process.env.OMNIFORGE_BIN;
   if (!override) return installScanner();
-  if (!fs.existsSync(override)) throw new Error(`OMNIFORGE_BIN points to a missing file: ${override}`);
+  let stat;
+  try {
+    stat = fs.statSync(override);
+  } catch {
+    throw new Error(`OMNIFORGE_BIN points to a missing file: ${override}`);
+  }
+  if (!stat.isFile()) throw new Error(`OMNIFORGE_BIN is not a regular file: ${override}`);
+  try {
+    fs.accessSync(override, fs.constants.X_OK);
+  } catch {
+    throw new Error(`OMNIFORGE_BIN is not executable: ${override}`);
+  }
   return Promise.resolve(override);
 }
 
