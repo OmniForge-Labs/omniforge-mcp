@@ -6,7 +6,7 @@ for privilege-escalation paths with Blastwall before they open a pull request.
 - Checks Terraform plans (AWS, Google Cloud and Azure), CloudFormation and CDK templates, Kubernetes RBAC
   manifests and AWS account snapshots.
 - Files are scanned on your machine and never uploaded. No cloud credentials are needed.
-- On first use the server downloads the v1.4.3 `omniforge` binary and verifies its Ed25519 and ML-DSA-65 release
+- On first use the server downloads the v1.5.0 `omniforge` binary and verifies its Ed25519 and ML-DSA-65 release
   signatures against a pinned key, as the [install instructions](https://omniforge.biz/docs#install) do.
   It refuses to run anything that fails the check.
 - Node.js 22 or newer, standard library only. Linux (x86-64, ARM64) and macOS (Apple silicon, Intel).
@@ -53,7 +53,7 @@ Optional environment variables:
 - `OMNIFORGE_BIN`: an `omniforge` binary you installed and verified yourself, used instead of the automatic download.
 - `OMNIFORGE_OFFLINE`: set to `1` to disable automatic downloads and fail closed if the pinned binary is not already cached or provided via `OMNIFORGE_BIN`.
 
-The verified binary and its licence notice (`BINARY-NOTICE.txt`) are cached in `~/.cache/omniforge/v1.4.3/`.
+The verified binary and its licence notice (`BINARY-NOTICE.txt`) are cached in `~/.cache/omniforge/v1.5.0/`.
 
 ## Agent skill
 

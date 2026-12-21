@@ -14,7 +14,7 @@ import readline from 'node:readline';
 import { installScanner, SCANNER_TAG } from './verify.mjs';
 
 const SERVER_NAME = 'omniforge-mcp';
-const SERVER_VERSION = '1.4.3';
+const SERVER_VERSION = '1.5.0';
 // Protocol revisions this server speaks. It answers with the client's revision when listed.
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 

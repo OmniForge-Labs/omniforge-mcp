@@ -9,9 +9,9 @@ import path from 'node:path';
 
 // The scanner release this server runs and the pins that authenticate it. Update all three
 // together, from the same values the website uses (omniforge-site src/config/versions.ts).
-export const SCANNER_TAG = 'v1.4.3';
+export const SCANNER_TAG = 'v1.5.0';
 export const RELEASE_KEY_FINGERPRINT = '91903adc5643932e1eeec5fd72dd75b0cc140d2cf83eb53d9bc450ca328e762d';
-export const TRUST_TOOL_SHA256 = 'b18c672e8a78a86120a20abf70545a38784cd1a93de871cfda2531514be9c51a';
+export const TRUST_TOOL_SHA256 = '81558f6011617a33faa205f187c2526db9ab51dac54f866251897df6c1409643';
 
 const RELEASE_REPO = 'OmniForge-Labs/blast-radius-action';
 const USER_AGENT = 'omniforge-mcp';
