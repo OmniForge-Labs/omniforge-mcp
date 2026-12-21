@@ -1,6 +1,6 @@
 {
   "name": "@omniforge-labs/omniforge-mcp",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "description": "MCP server that lets coding agents check Terraform, CloudFormation and Kubernetes RBAC changes for privilege-escalation paths with Blastwall before opening a pull request. Verifies the omniforge binary's release signatures before first use.",
   "type": "module",
   "license": "MIT",

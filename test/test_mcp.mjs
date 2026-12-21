@@ -95,7 +95,7 @@ roleRef:
   test('negotiates the protocol revision', async () => {
     const known = await rpc('initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'test', version: '1' } });
     assert.equal(known.result.protocolVersion, '2025-06-18');
-    assert.equal(known.result.serverInfo.version, '1.4.3');
+    assert.equal(known.result.serverInfo.version, '1.5.0');
     const unknown = await rpc('initialize', { protocolVersion: '1999-01-01' });
     assert.equal(unknown.result.protocolVersion, '2025-11-25');
   });
