@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * OmniForge MCP server: JSON-RPC 2.0 over stdio, Node.js standard library only.
+ * Blastwall MCP server: JSON-RPC 2.0 over stdio, Node.js standard library only.
  *
  * Lets coding agents check Terraform, CloudFormation and Kubernetes RBAC changes for
  * privilege-escalation paths before they open a pull request. Files are scanned locally
- * and never uploaded. On first use the scanner is downloaded and its release signatures
+ * and never uploaded. On first use the omniforge binary is downloaded and its release signatures
  * are verified against a pinned key (src/verify.mjs).
  */
 
@@ -142,7 +142,7 @@ async function callTool(name, args = {}) {
   try {
     bin = await scannerPath();
   } catch (err) {
-    return { content: [{ type: 'text', text: `Could not prepare the OmniForge ${SCANNER_TAG} scanner: ${err.message}` }], isError: true };
+    return { content: [{ type: 'text', text: `Could not prepare Blastwall ${SCANNER_TAG} (the omniforge binary): ${err.message}` }], isError: true };
   }
   const run = spawnSync(bin, cli, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const code = run.status ?? 1;
@@ -151,7 +151,7 @@ async function callTool(name, args = {}) {
   const parts = [
     run.stdout?.trim(),
     run.stderr?.trim() && `stderr:\n${run.stderr.trim()}`,
-    run.error && `Could not run the scanner: ${run.error.message}`,
+    run.error && `Could not run the omniforge binary: ${run.error.message}`,
     `omniforge exit code ${code}${code === 2 && !isError ? ' (check failed)' : ''}`,
   ];
   return { content: [{ type: 'text', text: parts.filter(Boolean).join('\n\n') }], isError };

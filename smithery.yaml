@@ -5,10 +5,10 @@ startCommand:
     properties:
       omniforgeBin:
         type: string
-        description: Optional path to a scanner you installed and verified yourself. By default the server downloads the pinned release and verifies its signatures.
+        description: Optional path to an omniforge binary you installed and verified yourself. By default the server downloads the pinned release and verifies its signatures.
       licenseKey:
         type: string
-        description: Optional OmniForge licence key, for SARIF output and certificates.
+        description: Optional Blastwall licence key, for SARIF output and certificates.
   commandFunction: |-
     (config) => ({
       command: 'node',

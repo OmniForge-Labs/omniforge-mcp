@@ -2,7 +2,7 @@
 name: iam-blast-radius-scan
 description: >-
   Check Terraform (AWS, Google Cloud, Azure), CloudFormation/CDK and Kubernetes RBAC changes for
-  privilege-escalation paths with OmniForge before opening an infrastructure pull request. Use when
+  privilege-escalation paths with Blastwall before opening an infrastructure pull request. Use when
   editing IAM policies, roles or trust relationships, Kubernetes Roles, ClusterRoles or bindings,
   or Helm and Kustomize manifests.
 ---
@@ -13,7 +13,7 @@ description: >-
 
 - Before opening or updating a pull request that changes IAM policies, roles or trust relationships, or
   Kubernetes Roles, ClusterRoles and their bindings.
-- When adopting OmniForge in an existing repository: record a baseline first (below).
+- When adopting Blastwall in an existing repository: record a baseline first (below).
 
 ## How
 
